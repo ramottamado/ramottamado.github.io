@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <svg
-   id="SVGRoot"
    version="1.2" baseProfile="tiny-ps"
    viewBox="0 0 192 192"
    height="192"
@@ -11,7 +10,7 @@
   <rect
      y="0"
      x="0"
-     style="fill:#1b1f24"
+     fill="#1b1f24"
      height="192"
      width="192" />
   <rect
@@ -20,9 +19,9 @@
      x="48"
      height="96"
      width="96"
-     style="fill:#ffffff" />
+     fill="#ffffff" />
   <rect
-     style="fill:#1b1f24"
+     fill="#1b1f24"
      width="60"
      height="60"
      x="66"
