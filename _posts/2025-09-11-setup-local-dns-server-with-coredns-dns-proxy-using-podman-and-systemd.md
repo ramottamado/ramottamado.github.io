@@ -36,7 +36,7 @@ Description=DNS Pod
 PodName=ns
 DNS=127.0.0.1
 IP=10.88.0.2
-HostName=ns.saoirse.home.arpa
+HostName=ns.internal.tamado.codes
 
 [Install]
 WantedBy=default.target
@@ -74,10 +74,10 @@ timeout: '30s'
 
 Save the file as `config.yaml`. We use port 54 because port 53 will be used by CoreDNS to serve DNS queries. DNS Proxy will act as DNS forwarder with the advantage of always connecting to DNS servers using HTTPS (DoH). We use both Cloudflare & Google public DNS servers with load balancing.
 
-Then copy the config file to some directory, we will mount this directory to the container. I use `/var/opt/containers/dnsproxy`.
+Then copy the config file to some directory, we will mount this directory to the container. I use `/var/srv/containers/dnsproxy`.
 ```sh
-sudo mkdir -p /var/opt/containers/dnsproxy
-sudo cp config.yaml /var/opt/containers/dnsproxy
+sudo mkdir -p /var/srv/containers/dnsproxy
+sudo cp config.yaml /var/srv/containers/dnsproxy
 ```
 
 Create quadlet file `/etc/containers/systemd/dnsproxy.container`.
@@ -93,7 +93,7 @@ Pod=ns.pod
 Image=docker.io/adguard/dnsproxy:latest
 AutoUpdate=registry
 CgroupsMode=no-conmon
-Volume=/var/opt/containers/dnsproxy/config.yaml:/opt/dnsproxy/config.yaml:z
+Volume=/var/srv/containers/dnsproxy/config.yaml:/opt/dnsproxy/config.yaml:z
 Memory=1g
 ```
 
@@ -114,18 +114,18 @@ Now we need to create configuration file for CoreDNS. Create `Corefile`.
 
 This is the default config for our CoreDNS setup, ensuring all DNS queries will be forwarded to DNS Proxy. Since CoreDNS and DNS Proxy will run in the same pod, they will share the same host, hence `0.0.0.0`. We forward the queries to port 54 since DNS Proxy serve DNS requests on port 54.
 
-Now we need to create zone files and reverse zone files for services running in our homelab. Create `db.saoirse.home.arpa`.
+Now we need to create zone files and reverse zone files for services running in our homelab. Create `db.internal.tamado.codes`.
 ```
-$ORIGIN saoirse.home.arpa.
+$ORIGIN internal.tamado.codes.
 $TTL 3600
-@                   IN  SOA     ns.saoirse.home.arpa. tamado.tamado.codes. (
+@                   IN  SOA     ns.internal.tamado.codes. tamado.tamado.codes. (
                         1       ; serial
                         7200    ; refresh
                         3600    ; retry
                         1209600 ; expire
                         3600    ; nxdomain ttl
                     )
-                    IN  NS      ns.saoirse.home.arpa.
+                    IN  NS      ns.internal.tamado.codes.
                     IN  A       10.88.0.1
 
 ns                  IN  A       10.88.0.2
@@ -153,30 +153,30 @@ Create reverse zone file `88.10.in-addr.arpa`.
 ```
 $ORIGIN 88.10.in-addr.arpa.
 $TTL 86400
-@                   IN  SOA     ns.saoirse.home.arpa. tamado.tamado.codes. (
+@                   IN  SOA     ns.internal.tamado.codes. tamado.tamado.codes. (
                         1       ; serial
                         7200    ; refresh
                         3600    ; retry
                         1209600 ; expire
                         3600    ; nxdomain ttl
                     )
-                    IN  NS      ns.saoirse.home.arpa.
+                    IN  NS      ns.internal.tamado.codes.
 
-1.0                 IN  PTR     saoirse.home.arpa.
-2.0                 IN  PTR     ns.saoirse.home.arpa.
-11.0                IN  PTR     kafka-1.saoirse.home.arpa.
-12.0                IN  PTR     kafka-2.saoirse.home.arpa.
-13.0                IN  PTR     kafka-3.saoirse.home.arpa.
-100.0               IN  PTR     postgres.saoirse.home.arpa.
-101.0               IN  PTR     haproxy.saoirse.home.arpa.
-141.0               IN  PTR     mail.saoirse.home.arpa.
-181.0               IN  PTR     nifi.saoirse.home.arpa.
+1.0                 IN  PTR     internal.tamado.codes.
+2.0                 IN  PTR     ns.internal.tamado.codes.
+11.0                IN  PTR     kafka-1.internal.tamado.codes.
+12.0                IN  PTR     kafka-2.internal.tamado.codes.
+13.0                IN  PTR     kafka-3.internal.tamado.codes.
+100.0               IN  PTR     postgres.internal.tamado.codes.
+101.0               IN  PTR     haproxy.internal.tamado.codes.
+141.0               IN  PTR     mail.internal.tamado.codes.
+181.0               IN  PTR     nifi.internal.tamado.codes.
 ```
 
 Now we need to make sure CoreDNS read these files for queries for these domains. Add these lines to the `Corefile`:
 ```
-saoirse.home.arpa. {
-    file /etc/coredns/db.saoirse.home.arpa
+internal.tamado.codes. {
+    file /etc/coredns/db.internal.tamado.codes
     log
     errors
 }
@@ -188,12 +188,12 @@ saoirse.home.arpa. {
 }
 ```
 
-Now we need to copy the config files to a directory that will be mounted on the container. I will use `/var/opt/containers/coredns`. We will place `Corefile` on that directory and make a subdir for the zone files.
+Now we need to copy the config files to a directory that will be mounted on the container. I will use `/var/srv/containers/coredns`. We will place `Corefile` on that directory and make a subdir for the zone files.
 ```sh
-sudo mkdir -p /var/opt/containers/coredns/etc/coredns
-sudo cp Corefile /var/opt/containers/coredns
-sudo cp db.saoirse.home.arpa /var/opt/containers/coredns/etc/coredns
-sudo cp 88.10.in-addr.arpa /var/opt/containers/coredns/etc/coredns
+sudo mkdir -p /var/srv/containers/coredns/etc/coredns
+sudo cp Corefile /var/srv/containers/coredns
+sudo cp db.internal.tamado.codes /var/srv/containers/coredns/etc/coredns
+sudo cp 88.10.in-addr.arpa /var/srv/containers/coredns/etc/coredns
 ```
 
 Then we create quadlet file `/etc/containers/systemd/coredns.container`.
@@ -211,8 +211,8 @@ Pod=ns.pod
 Image=docker.io/coredns/coredns:latest
 AutoUpdate=registry
 CgroupsMode=no-conmon
-Volume=/var/opt/containers/coredns/Corefile:/Corefile:z
-Volume=/var/opt/containers/coredns/etc/coredns:/etc/coredns:z
+Volume=/var/srv/containers/coredns/Corefile:/Corefile:z
+Volume=/var/srv/containers/coredns/etc/coredns:/etc/coredns:z
 Memory=1g
 ```
 
@@ -235,8 +235,8 @@ systemctl status ns-pod dnsproxy coredns
 
 Test the DNS server.
 ```sh
-dig @10.88.0.2 mail.saoirse.home.arpa A
-dig @10.88.0.2 calendar.saoirse.home.arpa CNAME
+dig @10.88.0.2 mail.internal.tamado.codes A
+dig @10.88.0.2 calendar.internal.tamado.codes CNAME
 dig @10.88.0.2 google.com A
 dig @10.88.0.2 -x 10.88.0.100 PTR
 ```
